@@ -12,7 +12,7 @@
     "fast-glob": "3.3.3"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@dnbhq/biome-config": "1.1.3",
