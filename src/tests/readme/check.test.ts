@@ -106,7 +106,100 @@ describe("README: check", () => {
       const result = check(project);
       assert.equal(result.status, 0, result.stdout);
       assert.match(
-        section(result.stdout, "Package fragments", "VS Code settings"),
+        section(result.stdout, "Package fragments", "Generated output"),
+        /Skipped: no package fragments found/,
+      );
+    });
+  });
+
+  describe("generated output", () => {
+    const root = { ...fixturePackage, wireit: { build: { command: "tsc" } } };
+
+    it("reports keys in package.json that generate-package would remove", () => {
+      const project = cleanProject();
+      writeFile(project, "package.json", {
+        ...root,
+        overrides: { "gray-matter": { "js-yaml": "3.15.2" } },
+      });
+      commitAll(project);
+      const result = check(project);
+      assert.notEqual(result.status, 0);
+      assert.match(
+        result.stdout,
+        /only in package\.json \(would be removed\): overrides/,
+      );
+    });
+
+    it("reports values that generate-package would change", () => {
+      const project = cleanProject();
+      writeFile(project, "src/packages/system/overrides.jsonc", {
+        overrides: { "gray-matter": { "js-yaml": "3.15.1" } },
+      });
+      writeFile(project, "package.json", {
+        ...root,
+        overrides: { "gray-matter": { "js-yaml": "3.15.2" } },
+      });
+      commitAll(project);
+      const result = check(project);
+      assert.notEqual(result.status, 0);
+      assert.match(
+        result.stdout,
+        /changed: overrides\.gray-matter\.js-yaml \("3\.15\.2" -> "3\.15\.1"\)/,
+      );
+    });
+
+    it("reports keys in fragments that are not in package.json yet", () => {
+      const project = cleanProject();
+      writeFile(project, "src/packages/system/files.jsonc", {
+        files: ["dist"],
+      });
+      commitAll(project);
+      const result = check(project);
+      assert.notEqual(result.status, 0);
+      assert.match(
+        result.stdout,
+        /only in fragments \(would be added\): files/,
+      );
+    });
+
+    it("ignores key order", () => {
+      const project = cleanProject();
+      const reversed = Object.fromEntries(Object.entries(root).reverse());
+      writeFile(project, "package.json", reversed);
+      commitAll(project);
+      const result = check(project);
+      assert.equal(result.status, 0, result.stdout);
+      assert.match(
+        result.stdout,
+        /package\.json matches the generate-package output/,
+      );
+    });
+
+    it("accepts --keys and --add-keys like generate-package", () => {
+      const project = cleanProject();
+      writeFile(project, "package.json", { ...root, workspaces: ["a"] });
+      commitAll(project);
+
+      const without = check(project);
+      assert.notEqual(without.status, 0);
+      assert.match(without.stdout, /would be removed\): workspaces/);
+
+      const withAddKeys = check(project, ["--add-keys", "workspaces"]);
+      assert.equal(withAddKeys.status, 0, withAddKeys.stdout);
+
+      const withKeys = check(project, [
+        "--keys",
+        "name,description,version,license,type,workspaces",
+      ]);
+      assert.equal(withKeys.status, 0, withKeys.stdout);
+    });
+
+    it("is skipped when no fragments are found", () => {
+      const project = createProject({ "package.json": fixturePackage });
+      const result = check(project);
+      assert.equal(result.status, 0, result.stdout);
+      assert.match(
+        section(result.stdout, "Generated output", "VS Code settings"),
         /Skipped: no package fragments found/,
       );
     });

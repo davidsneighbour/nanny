@@ -9,6 +9,11 @@ import {
   resolvePackagesDir,
   toPosixRelative,
 } from "../lib/package-paths.js";
+import {
+  buildPackage,
+  parseKeyList,
+  resolveKeysToPreserve,
+} from "./generate-package.js";
 import { runMergeVscodeConfig } from "./merge-vscode-config.js";
 import {
   collectScriptsAndWireit,
@@ -27,6 +32,13 @@ type Options = {
   verbose: boolean;
   help: boolean;
   packagesDir: string;
+  keysToPreserve: string[];
+};
+
+type JsonDiff = {
+  removed: string[];
+  added: string[];
+  changed: Array<{ path: string; from: unknown; to: unknown }>;
 };
 
 export async function runCheck(opts: {
@@ -46,6 +58,14 @@ export async function runCheck(opts: {
   header("Package fragments");
   critical =
     (await checkPackageFragments(opts.cwd, options.packagesDir)) || critical;
+
+  header("Generated output");
+  critical =
+    (await checkGeneratedOutput(
+      opts.cwd,
+      options.packagesDir,
+      options.keysToPreserve,
+    )) || critical;
 
   header("VS Code settings");
   critical = (await checkVscodeSettings(opts.cwd)) || critical;
@@ -181,6 +201,122 @@ async function checkPackageFragments(
   return critical;
 }
 
+/**
+ * Compares `package.json` with the output that `generate-package` would write.
+ * Key order in objects is ignored; array order is not.
+ *
+ * @returns `true` when `generate-package` would change the content of `package.json`.
+ */
+async function checkGeneratedOutput(
+  cwd: string,
+  packagesDir: string,
+  keysToPreserve: string[],
+): Promise<boolean> {
+  const rootPkgAbs = path.resolve(cwd, "package.json");
+  if (!fs.existsSync(rootPkgAbs)) {
+    console.log("- Skipped: no package.json found.");
+    return false;
+  }
+
+  const configPaths = await glob(
+    createPackageGlob(cwd, packagesDir, "**/*.jsonc"),
+    { absolute: true, cwd },
+  );
+  if (configPaths.length === 0) {
+    console.log(
+      `- Skipped: no package fragments found under ${toPosixRelative(cwd, packagesDir)}.`,
+    );
+    return false;
+  }
+
+  const generated = buildPackage({
+    pkgPath: rootPkgAbs,
+    configPaths,
+    keysToPreserve,
+  });
+  const diff: JsonDiff = { removed: [], added: [], changed: [] };
+  diffJson(loadJson<Record<string, unknown>>(rootPkgAbs), generated, [], diff);
+
+  const total = diff.removed.length + diff.added.length + diff.changed.length;
+  if (total === 0) {
+    console.log("- package.json matches the generate-package output.");
+    return false;
+  }
+
+  console.log(
+    `- package.json does not match the generate-package output: ${total} difference(s).`,
+  );
+  for (const key of diff.removed) {
+    console.log(`  - only in package.json (would be removed): ${key}`);
+  }
+  for (const key of diff.added) {
+    console.log(`  - only in fragments (would be added): ${key}`);
+  }
+  for (const { path: key, from, to } of diff.changed) {
+    const values =
+      isPrimitive(from) && isPrimitive(to)
+        ? ` (${JSON.stringify(from)} -> ${JSON.stringify(to)})`
+        : "";
+    console.log(`  - changed: ${key}${values}`);
+  }
+  return true;
+}
+
+function diffJson(
+  current: unknown,
+  generated: unknown,
+  keyPath: string[],
+  out: JsonDiff,
+): void {
+  if (isPlainObject(current) && isPlainObject(generated)) {
+    for (const key of Object.keys(current)) {
+      if (!(key in generated)) out.removed.push(formatPath([...keyPath, key]));
+    }
+    for (const key of Object.keys(generated)) {
+      if (!(key in current)) {
+        out.added.push(formatPath([...keyPath, key]));
+      } else {
+        diffJson(current[key], generated[key], [...keyPath, key], out);
+      }
+    }
+    return;
+  }
+
+  if (!isDeepEqual(current, generated)) {
+    out.changed.push({
+      path: formatPath(keyPath),
+      from: current,
+      to: generated,
+    });
+  }
+}
+
+function isDeepEqual(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => isDeepEqual(v, b[i]));
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keys = Object.keys(a);
+    return (
+      keys.length === Object.keys(b).length &&
+      keys.every((k) => k in b && isDeepEqual(a[k], b[k]))
+    );
+  }
+  return a === b;
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function isPrimitive(v: unknown): boolean {
+  return v === null || typeof v !== "object";
+}
+
+function formatPath(keyPath: string[]): string {
+  return keyPath.length === 0 ? "(root)" : keyPath.join(".");
+}
+
 async function checkVscodeSettings(cwd: string): Promise<boolean> {
   const basePath = path.resolve(cwd, ".vscode/settings.base.jsonc");
   if (!fs.existsSync(basePath)) {
@@ -258,13 +394,16 @@ function printHelp(): void {
       "",
       "Options:",
       "  --packages-dir <path>  Package fragments directory (default: NANNY_PACKAGES_DIR, .env, local/repo config, or src/packages)",
+      "  --keys <list>          Keys generate-package preserves from package.json (replaces the default list)",
+      "  --add-keys <list>      Keys to add to the preserve list (extends --keys or the default)",
       "  --verbose              More logs",
       "  --help                 Show help for this command",
       "",
       "What it does (read-only, makes no changes):",
       "  1) Checks package fragment versions/scripts/wireit are in sync with package.json",
-      "  2) Checks .vscode/settings.json is in sync with .vscode/settings.base.jsonc, if present",
-      "  3) Checks for uncommitted changes in generated files (package.json, .vscode/settings.json)",
+      "  2) Checks package.json matches what generate-package would write (key order ignored)",
+      "  3) Checks .vscode/settings.json is in sync with .vscode/settings.base.jsonc, if present",
+      "  4) Checks for uncommitted changes in generated files (package.json, .vscode/settings.json)",
       "",
       "Exits non-zero only if actionable issues are found.",
       "",
@@ -278,7 +417,14 @@ async function parseArgs(
   globalVerbose: boolean,
 ): Promise<Options> {
   let packagesDirOverride: string | undefined;
-  const o: Options = { verbose: globalVerbose, help: false, packagesDir: "" };
+  let keys: string[] | undefined;
+  let addKeys: string[] | undefined;
+  const o: Options = {
+    verbose: globalVerbose,
+    help: false,
+    packagesDir: "",
+    keysToPreserve: [],
+  };
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -299,11 +445,23 @@ async function parseArgs(
         index += 1;
         break;
       }
+      case "--keys":
+      case "--add-keys": {
+        const value = argv[index + 1];
+        if (typeof value !== "string" || value.length === 0) {
+          throw new NannyError(`Missing value for ${arg}`, 1);
+        }
+        if (arg === "--keys") keys = parseKeyList(value);
+        else addKeys = parseKeyList(value);
+        index += 1;
+        break;
+      }
       default:
         throw new NannyError(`Unknown argument: ${String(arg)}`, 1);
     }
   }
 
+  o.keysToPreserve = resolveKeysToPreserve(keys, addKeys);
   o.packagesDir = await resolvePackagesDir(cwd, packagesDirOverride);
   return o;
 }
