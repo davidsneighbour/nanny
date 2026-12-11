@@ -55,6 +55,8 @@
   },
   "files": [
     "dist",
+    "skills",
+    "!skills/*/scratch",
     "README.md",
     "LICENSE"
   ],

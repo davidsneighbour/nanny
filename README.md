@@ -14,6 +14,9 @@ Repo management and maintenance CLI for @davidsneighbour's projects.
   * [check](#check)
   * [editorconfig](#editorconfig)
 * [Agent skill](#agent-skill)
+  * [Install from the repository](#install-from-the-repository)
+  * [Install with the npm package](#install-with-the-npm-package)
+  * [Install manually](#install-manually)
 * [Tests](#tests)
 
 ## Installation
@@ -237,31 +240,45 @@ nanny editorconfig --dry-run
 
 ## Agent skill
 
-This repository ships an [Agent Skill](https://agentskills.io) at
-[`skills/nanny`](skills/nanny/SKILL.md) that teaches a coding agent how to
-maintain a project's `package.json` through nanny's fragment workflow
-(routing dependency, script, and metadata changes to the right
-`references/*.md` procedure, then finalising with `nanny generate-package`
-and `nanny check`).
+This repository ships an [Agent Skill](https://agentskills.io) at [`skills/nanny`](skills/nanny/SKILL.md). It is the helper skill of this package: it teaches a coding agent how to maintain a project's `package.json` through nanny's fragment workflow. The skill routes dependency, script, and metadata changes to the right `references/*.md` procedure, and then finishes with `nanny generate-package` and `nanny check`.
 
-Install it with the [`skills` CLI](https://github.com/vercel-labs/skills):
+### Install from the repository
+
+Install the skill with the [`skills` CLI](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add davidsneighbour/nanny
+```
+
+The repository has only one skill, so you do not have to select it with `--skill nanny`. The CLI asks for the agents to install to. To select them on the command line, use `-a`:
 
 ```bash
 # Claude Code (installs to .claude/skills/)
-npx skills add davidsneighbour/nanny --skill nanny -a claude-code
+npx skills add davidsneighbour/nanny -a claude-code
 
 # OpenAI Codex (installs to .agents/skills/)
-npx skills add davidsneighbour/nanny --skill nanny -a codex
+npx skills add davidsneighbour/nanny -a codex
 
-# Both, in one project (or drop -a entirely to be prompted per detected agent)
-npx skills add davidsneighbour/nanny --skill nanny -a claude-code -a codex
+# Both, in one project
+npx skills add davidsneighbour/nanny -a claude-code -a codex
 ```
 
-Add `-g` to install globally (`~/.claude/skills/` or `~/.codex/skills/`)
-instead of into the current project.
+Add `-g` to install globally (`~/.claude/skills/` or `~/.agents/skills/`) instead of into the current project.
 
-Without the CLI, install it manually by copying the `skills/nanny`
-directory into the target location:
+### Install with the npm package
+
+The npm package includes the skill in its `skills/` folder. If the project has nanny as a dependency, `npx skills sync` links the skill from `node_modules` into the agent folders. The skill then updates together with the package:
+
+```bash
+npm install -D @davidsneighbour/nanny
+npx skills sync -a claude-code -y
+```
+
+To sync after each install, add `skills sync -y` to the project's `prepare` script. Refer to the [`skills sync` reference](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-sync).
+
+### Install manually
+
+Without the CLI, copy the `skills/nanny` folder into the target location:
 
 ```bash
 # Claude Code

@@ -1,12 +1,24 @@
 ---
 name: nanny
 description: >
-  Maintains and extends the package.json. Use when adding, removing, or changing anything in package.json. Routes package.json changes through the appropriate internal procedures and finishes by formatting and validating the package.
+  Maintains package.json in projects that use the nanny CLI (@davidsneighbour/nanny), where package.json is generated from JSONC fragments (by default src/packages/**/*.jsonc). Use when adding, removing, or changing dependencies, scripts, or metadata in package.json, when package.json and its fragments have drifted apart, or when bringing an existing package.json under the nanny fragment workflow. Routes package.json changes through the appropriate internal procedures and finishes by formatting and validating the package.
+compatibility: Requires Node.js 24 or later and @davidsneighbour/nanny installed in the project, so that npx nanny runs the local CLI.
+license: MIT
+metadata:
+  package: "@davidsneighbour/nanny"
+  repository: https://github.com/davidsneighbour/nanny
 ---
 
 # Manage package.json
 
 Maintain `package.json` through a single coordinated workflow.
+
+## Requirements
+
+This skill is the helper skill of the npm package `@davidsneighbour/nanny`. It runs the `nanny` command of that package.
+
+* Check that `@davidsneighbour/nanny` is in the project's `devDependencies`. If it is not, install it with the project's package manager, for example `npm install -D @davidsneighbour/nanny`.
+* Run the CLI as `npx nanny <command>` only when the package is installed in the project. Without a local install, `npx nanny` downloads `nanny`, which is a different and unrelated npm package. To run the CLI without an install, use `npx @davidsneighbour/nanny <command>`.
 
 ## How the system works
 
