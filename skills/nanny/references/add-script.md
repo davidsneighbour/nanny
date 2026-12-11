@@ -12,7 +12,7 @@ The operation record must identify:
 ## Procedure
 
 1. Inspect the existing script.
-2. Reuse repository conventions for script naming and command composition.
+2. Reuse repository conventions for script naming and command composition. If the project uses wireit (`wireit` in `devDependencies` or a `wireit` section in a fragment), decide with `references/wireit-scripts.md` whether the script is a plain script or a wireit node.
 3. Avoid silently replacing behaviour unrelated to the request.
 4. Add or update the script.
 5. Do not run final package formatting or validation here.

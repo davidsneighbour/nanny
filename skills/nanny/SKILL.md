@@ -161,6 +161,7 @@ Use the following routing table.
 | Remove a dependency | `references/remove-dependency.md` |
 | Bump dependency version(s) without adding/removing, also after `npm audit fix` or a Dependabot merge | `references/update-dependencies.md` |
 | Add or update a package script | `references/add-script.md` |
+| Write a script as a wireit node, split an `&&` chain, or replace a glob runner, in a project that uses wireit | `references/wireit-scripts.md` |
 | Change package metadata | `references/update-package-metadata.md` |
 | No fragments exist yet; bring an existing `package.json` under the fragment workflow | `references/onboard.md` |
 | `package.json` and fragments have drifted apart, or the fragments need to be re-derived from `package.json` | `references/reconcile-package-fragments.md` |
