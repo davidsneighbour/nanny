@@ -32,9 +32,9 @@ There is no watch mode. Run `npm run build` before testing changes locally via t
 
 `nanny` is a Node.js ≥ 24 ES-module CLI written in TypeScript. The compiled output lands in `dist/` and the binary entry point is `dist/cli.js`.
 
-## Scoped instructions and references
+## Scoped instructions
 
-Before you change files in one of these scopes, read the matching file and follow it. These files have the same authority as this file.
+Before you change files in one of these scopes, read the matching file and follow it. These files have the same authority as this file. They also say when to read the task references in `.agents/references/`.
 
 | Scope | Instructions |
 | --- | --- |
@@ -42,11 +42,3 @@ Before you change files in one of these scopes, read the matching file and follo
 | `src/tests/**` | `.agents/instructions/tests.instructions.md` |
 | `README.md` | `.agents/instructions/readme-claims.instructions.md` |
 | `skills/**` | `.agents/instructions/nanny-skill.instructions.md` |
-
-When you change command behaviour, flag parsing, configuration loading, or the package fragment commands, read `.agents/references/architecture.md`.
-
-## Exit codes
-
-* `0` — success
-* `1` — invalid arguments or runtime error
-* `2` — missing required files
