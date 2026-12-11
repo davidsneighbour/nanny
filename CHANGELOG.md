@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.8.0](https://github.com/davidsneighbour/nanny/compare/v0.7.0...v0.8.0) (2026-12-11)
+
+### Feat
+
+* **check:** compare package.json with the generate-package output ([#75](https://github.com/davidsneighbour/nanny/issues/75)) ([91d620c](https://github.com/davidsneighbour/nanny/commit/91d620ccb8e38f779f8db305312f000692d1cfab)), closes [#73](https://github.com/davidsneighbour/nanny/issues/73) [#74](https://github.com/davidsneighbour/nanny/issues/74)
+* **check:** validate the wireit graph of the generated package.json ([9bf74d1](https://github.com/davidsneighbour/nanny/commit/9bf74d1255e81b45eeab71cd6bc101131e2ecad0)), closes [#76](https://github.com/davidsneighbour/nanny/issues/76)
+* **skill:** ship the nanny skill in the npm package ([eb6b883](https://github.com/davidsneighbour/nanny/commit/eb6b883070b51fd7707dc606676a3e545842905b)), references [#72](https://github.com/davidsneighbour/nanny/issues/72)
+
+### Fix
+
+* **deps:** override katex to 0.19.1 for GHSA-238p-pmpm-9mq7 ([0adbf3f](https://github.com/davidsneighbour/nanny/commit/0adbf3fbe6857a599a380da6f22c611e2cb8591c)), closes [#64](https://github.com/davidsneighbour/nanny/issues/64)
+
+### Build
+
+* **deps-dev:** bump @biomejs/biome from 2.6.8 to 2.6.9 ([#71](https://github.com/davidsneighbour/nanny/issues/71)) ([6349338](https://github.com/davidsneighbour/nanny/commit/6349338da04e32fad598111d0d8cfcb236dd16f9))
+* **deps:** update dependencies ([71c24fe](https://github.com/davidsneighbour/nanny/commit/71c24fe283e0eb46c66bec5e5fa833fc16a96edf))
+* **release:** add npm scripts for major, minor, and patch releases ([#68](https://github.com/davidsneighbour/nanny/issues/68)) ([a7877f5](https://github.com/davidsneighbour/nanny/commit/a7877f5af589acc204648fba9fbd6aea5449412e))
+
+### Chore
+
+* **repo:** keep PROJECT.md and TODO.md as local, untracked files ([4b468d7](https://github.com/davidsneighbour/nanny/commit/4b468d72be9541a81a6501cac086cb63f3654000))
+
+### Docs
+
+* **agents:** commit changes directly to main without pull requests ([ab9f5ef](https://github.com/davidsneighbour/nanny/commit/ab9f5ef461a22f5eab9615dcfcd5acd3ec2ab670))
+* **agents:** remove CLAUDE.md and duplicate bootstrap rules ([07ca331](https://github.com/davidsneighbour/nanny/commit/07ca33144100e8bfe4074251be1aab5cd6b479a9))
+* **agents:** split agent instructions into scoped files ([78264d7](https://github.com/davidsneighbour/nanny/commit/78264d7c7abbd76a0bd1fc6375648b37e611e50c))
+* **skill:** add wireit script guidance to the nanny skill ([b8a7c87](https://github.com/davidsneighbour/nanny/commit/b8a7c8713748317652ff956dce4da99b642302e0)), closes [#77](https://github.com/davidsneighbour/nanny/issues/77)
+
+### Test
+
+* **readme:** add tests for every claim in the README ([#70](https://github.com/davidsneighbour/nanny/issues/70)) ([355508f](https://github.com/davidsneighbour/nanny/commit/355508f7a7cfa759ba10fbf02becb9aef7cbd930)), closes [#69](https://github.com/davidsneighbour/nanny/issues/69)
+
 ## [0.7.0](https://github.com/davidsneighbour/nanny/compare/v0.6.0...v0.7.0) (2026-11-24)
 
 ### Feat
