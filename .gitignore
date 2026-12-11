@@ -4,3 +4,7 @@ dist/
 scratch/
 nanny.config.local.jsonc
 .env
+
+# Local project-management working files
+/PROJECT.md
+/TODO.md
