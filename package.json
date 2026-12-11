@@ -75,7 +75,8 @@
     },
     "get-uri": {
       "basic-ftp": "^6.2.1"
-    }
+    },
+    "katex": "0.19.1"
   },
   "cspell": {
     "version": "0.2",

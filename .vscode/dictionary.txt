@@ -3,6 +3,7 @@ davidsneighbour
 dnbhq
 gomod
 gpgsign
+katex
 kollitsch
 lintstaged
 nannyrc
