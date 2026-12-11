@@ -214,6 +214,7 @@ Checks:
 
 * Package fragment dependency versions, scripts, and wireit config are in sync with `package.json` (skipped if no fragments are found)
 * `package.json` has the same content as the output of `generate-package`, so a regenerate would change nothing. This finds drift in every key, also in `overrides` and other keys that the other checks do not compare. Key order is ignored. The check lists each key that `generate-package` would remove, add, or change. `--keys` and `--add-keys` work as in `generate-package`; give the same values that your project gives to `generate-package` (skipped if no fragments are found)
+* The wireit configuration of the generated `package.json` is valid (skipped if no fragments are found or the result has no `wireit` section). The check fails for a script that runs `wireit` but has no `wireit` entry, a dependency on a script that does not exist in the package, a dependency listed twice, and a dependency cycle. A `wireit` entry whose script is not `wireit` gives a warning only, as in wireit itself. Wireit-only entries, dependencies on plain npm scripts, and cross-package dependencies (they start with `.`) are accepted
 * `.vscode/settings.json` is in sync with `.vscode/settings.base.jsonc` (skipped if no base file is found)
 * No uncommitted changes in generated files (`package.json`, `.vscode/settings.json`) — skipped outside a git repository
 

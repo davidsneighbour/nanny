@@ -199,9 +199,137 @@ describe("README: check", () => {
       const result = check(project);
       assert.equal(result.status, 0, result.stdout);
       assert.match(
-        section(result.stdout, "Generated output", "VS Code settings"),
+        section(result.stdout, "Generated output", "Wireit graph"),
         /Skipped: no package fragments found/,
       );
+    });
+  });
+
+  describe("wireit graph", () => {
+    /** A clean project with extra fragments, regenerated and committed. */
+    function wireitProject(fragments: Record<string, unknown>): string {
+      const project = cleanProject({ git: false });
+      for (const [file, content] of Object.entries(fragments)) {
+        writeFile(project, `src/packages/${file}`, content);
+      }
+      assert.equal(runNanny(["generate-package"], { cwd: project }).status, 0);
+      commitAll(project);
+      return project;
+    }
+
+    function graph(result: RunResult): string {
+      return section(result.stdout, "Wireit graph", "VS Code settings");
+    }
+
+    it("accepts dependencies across fragments, plain scripts, wireit-only scripts, and other packages", () => {
+      const project = wireitProject({
+        "site/build.jsonc": {
+          scripts: { compile: "wireit" },
+          wireit: {
+            compile: { command: "tsc", dependencies: ["prepare-dir"] },
+            "prepare-dir": { command: "mkdir -p out" },
+          },
+        },
+        "test/test.jsonc": {
+          scripts: { check: "wireit" },
+          wireit: {
+            check: {
+              command: "node --test",
+              dependencies: [
+                "compile",
+                { script: "test", cascade: false },
+                "../other:build",
+              ],
+            },
+          },
+        },
+      });
+      const result = check(project);
+      assert.equal(result.status, 0, result.stdout);
+      assert.match(graph(result), /Wireit graph is valid/);
+    });
+
+    it("reports a script that runs wireit without a wireit entry", () => {
+      const project = wireitProject({
+        "site/build.jsonc": { scripts: { compile: "wireit" } },
+      });
+      const result = check(project);
+      assert.notEqual(result.status, 0);
+      assert.match(
+        graph(result),
+        /script "compile" runs wireit, but the wireit section has no "compile" entry/,
+      );
+    });
+
+    it("warns about a wireit entry whose script is not wireit, without failing", () => {
+      const project = wireitProject({
+        "site/build.jsonc": {
+          scripts: { compile: "tsc" },
+          wireit: { compile: { command: "tsc" } },
+        },
+      });
+      const result = check(project);
+      assert.equal(result.status, 0, result.stdout);
+      assert.match(
+        graph(result),
+        /Warning: wireit entry "compile" exists, but script "compile" is not "wireit"/,
+      );
+    });
+
+    it("reports a dependency on a script that does not exist", () => {
+      const project = wireitProject({
+        "site/build.jsonc": {
+          scripts: { compile: "wireit" },
+          wireit: { compile: { command: "tsc", dependencies: ["missing"] } },
+        },
+      });
+      const result = check(project);
+      assert.notEqual(result.status, 0);
+      assert.match(
+        graph(result),
+        /dependency "missing" is not a script in this package/,
+      );
+    });
+
+    it("reports a dependency that is listed twice", () => {
+      const project = wireitProject({
+        "site/build.jsonc": {
+          scripts: { compile: "wireit" },
+          wireit: {
+            compile: { command: "tsc", dependencies: ["build", "build"] },
+          },
+        },
+      });
+      const result = check(project);
+      assert.notEqual(result.status, 0);
+      assert.match(
+        graph(result),
+        /dependency "build" is listed more than once/,
+      );
+    });
+
+    it("reports dependency cycles", () => {
+      const project = wireitProject({
+        "site/a.jsonc": {
+          scripts: { a: "wireit" },
+          wireit: { a: { command: "true", dependencies: ["b"] } },
+        },
+        "site/b.jsonc": {
+          scripts: { b: "wireit" },
+          wireit: { b: { command: "true", dependencies: ["a"] } },
+        },
+      });
+      const result = check(project);
+      assert.notEqual(result.status, 0);
+      assert.match(graph(result), /dependency cycle: a -> b -> a/);
+    });
+
+    it("is skipped when the generated package.json has no wireit section", () => {
+      const project = createProject({ "package.json": fixturePackage });
+      assert.equal(runNanny(["package-init"], { cwd: project }).status, 0);
+      const result = check(project);
+      assert.equal(result.status, 0, result.stdout);
+      assert.match(graph(result), /Skipped: no wireit section/);
     });
   });
 

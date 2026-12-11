@@ -9,6 +9,7 @@ import {
   resolvePackagesDir,
   toPosixRelative,
 } from "../lib/package-paths.js";
+import { findWireitProblems } from "../lib/wireit.js";
 import {
   buildPackage,
   parseKeyList,
@@ -59,13 +60,17 @@ export async function runCheck(opts: {
   critical =
     (await checkPackageFragments(opts.cwd, options.packagesDir)) || critical;
 
+  const generated = await generatePackage(
+    opts.cwd,
+    options.packagesDir,
+    options.keysToPreserve,
+  );
+
   header("Generated output");
-  critical =
-    (await checkGeneratedOutput(
-      opts.cwd,
-      options.packagesDir,
-      options.keysToPreserve,
-    )) || critical;
+  critical = checkGeneratedOutput(opts.cwd, generated) || critical;
+
+  header("Wireit graph");
+  critical = checkWireitGraph(generated) || critical;
 
   header("VS Code settings");
   critical = (await checkVscodeSettings(opts.cwd)) || critical;
@@ -201,21 +206,23 @@ async function checkPackageFragments(
   return critical;
 }
 
+type Generated =
+  | { ok: true; pkg: Record<string, unknown> }
+  | { ok: false; skip: string };
+
 /**
- * Compares `package.json` with the output that `generate-package` would write.
- * Key order in objects is ignored; array order is not.
+ * Builds the output that `generate-package` would write, without writing it.
  *
- * @returns `true` when `generate-package` would change the content of `package.json`.
+ * @returns The merged package, or the reason why there is nothing to build.
  */
-async function checkGeneratedOutput(
+async function generatePackage(
   cwd: string,
   packagesDir: string,
   keysToPreserve: string[],
-): Promise<boolean> {
+): Promise<Generated> {
   const rootPkgAbs = path.resolve(cwd, "package.json");
   if (!fs.existsSync(rootPkgAbs)) {
-    console.log("- Skipped: no package.json found.");
-    return false;
+    return { ok: false, skip: "- Skipped: no package.json found." };
   }
 
   const configPaths = await glob(
@@ -223,19 +230,38 @@ async function checkGeneratedOutput(
     { absolute: true, cwd },
   );
   if (configPaths.length === 0) {
-    console.log(
-      `- Skipped: no package fragments found under ${toPosixRelative(cwd, packagesDir)}.`,
-    );
+    return {
+      ok: false,
+      skip: `- Skipped: no package fragments found under ${toPosixRelative(cwd, packagesDir)}.`,
+    };
+  }
+
+  return {
+    ok: true,
+    pkg: buildPackage({ pkgPath: rootPkgAbs, configPaths, keysToPreserve }),
+  };
+}
+
+/**
+ * Compares `package.json` with the output that `generate-package` would write.
+ * Key order in objects is ignored; array order is not.
+ *
+ * @returns `true` when `generate-package` would change the content of `package.json`.
+ */
+function checkGeneratedOutput(cwd: string, generated: Generated): boolean {
+  if (!generated.ok) {
+    console.log(generated.skip);
     return false;
   }
 
-  const generated = buildPackage({
-    pkgPath: rootPkgAbs,
-    configPaths,
-    keysToPreserve,
-  });
+  const rootPkgAbs = path.resolve(cwd, "package.json");
   const diff: JsonDiff = { removed: [], added: [], changed: [] };
-  diffJson(loadJson<Record<string, unknown>>(rootPkgAbs), generated, [], diff);
+  diffJson(
+    loadJson<Record<string, unknown>>(rootPkgAbs),
+    generated.pkg,
+    [],
+    diff,
+  );
 
   const total = diff.removed.length + diff.added.length + diff.changed.length;
   if (total === 0) {
@@ -259,6 +285,33 @@ async function checkGeneratedOutput(
         : "";
     console.log(`  - changed: ${key}${values}`);
   }
+  return true;
+}
+
+/**
+ * Validates the wireit configuration of the `generate-package` output.
+ *
+ * @returns `true` when wireit would reject the configuration.
+ */
+function checkWireitGraph(generated: Generated): boolean {
+  if (!generated.ok) {
+    console.log(generated.skip);
+    return false;
+  }
+  if (!("wireit" in generated.pkg)) {
+    console.log("- Skipped: no wireit section in the generated package.json.");
+    return false;
+  }
+
+  const { errors, warnings } = findWireitProblems(generated.pkg);
+  for (const warning of warnings) console.log(`- Warning: ${warning}`);
+  if (errors.length === 0) {
+    console.log("- Wireit graph is valid.");
+    return false;
+  }
+
+  console.log(`- Wireit graph has ${errors.length} problem(s):`);
+  for (const error of errors) console.log(`  - ${error}`);
   return true;
 }
 
@@ -402,8 +455,9 @@ function printHelp(): void {
       "What it does (read-only, makes no changes):",
       "  1) Checks package fragment versions/scripts/wireit are in sync with package.json",
       "  2) Checks package.json matches what generate-package would write (key order ignored)",
-      "  3) Checks .vscode/settings.json is in sync with .vscode/settings.base.jsonc, if present",
-      "  4) Checks for uncommitted changes in generated files (package.json, .vscode/settings.json)",
+      "  3) Checks the wireit scripts and dependencies of the generated package.json",
+      "  4) Checks .vscode/settings.json is in sync with .vscode/settings.base.jsonc, if present",
+      "  5) Checks for uncommitted changes in generated files (package.json, .vscode/settings.json)",
       "",
       "Exits non-zero only if actionable issues are found.",
       "",

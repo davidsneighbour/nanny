@@ -16,6 +16,7 @@ Each command handler parses its own remaining argv in a manual `switch` loop. An
 | `src/lib/config.ts` | `loadNannyConfig` with c12; `parseJsoncObject` with confbox |
 | `src/lib/errors.ts` | `NannyError` (carries `exitCode`); `formatError` |
 | `src/lib/package-paths.ts` | `resolvePackagesDir`, `createPackageGlob`, path utilities |
+| `src/lib/wireit.ts` | `findWireitProblems`: validates the `scripts` and `wireit` sections like wireit does |
 
 ## Configuration precedence
 
@@ -36,4 +37,4 @@ Each command handler parses its own remaining argv in a manual `switch` loop. An
 * `system/default.jsonc` holds all other `package.json` metadata fields.
 * More `**/*.jsonc` files can be added. `generate-package` deep-merges them all, and `update-package` and `check` audit them all.
 
-`buildPackage()` in `src/commands/generate-package.ts` does the merge. It keeps a fixed set of keys from the root `package.json` (`name`, `version`, `author`, `repository`, and others; `--keys` and `--add-keys` change the set) and removes a top-level `notes` key. `check` uses the same function to compare `package.json` with the generated output.
+`buildPackage()` in `src/commands/generate-package.ts` does the merge. It keeps a fixed set of keys from the root `package.json` (`name`, `version`, `author`, `repository`, and others; `--keys` and `--add-keys` change the set) and removes a top-level `notes` key. `check` uses the same function to compare `package.json` with the generated output and to validate its wireit graph.
