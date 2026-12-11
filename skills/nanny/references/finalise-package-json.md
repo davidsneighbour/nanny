@@ -9,7 +9,14 @@ fragment, then regenerate.
 1. Run `nanny update-package --verbose` and resolve anything it reports
    (missing/changed/duplicate scripts or `wireit`, unused dependencies).
 2. Run `nanny generate-package` to write the regenerated `package.json`.
-3. Run `nanny check` and confirm it reports no issues.
+3. Run `nanny check` and confirm it reports no issues. Its "Generated output" section must say that `package.json` matches the `generate-package` output. This is the check for content changes that ignores key order. If the installed nanny is older and has no such section, compare by hand before and after step 2:
+
+   ```bash
+   cp package.json /tmp/package.before.json   # before step 2
+   diff <(jq --sort-keys . /tmp/package.before.json) <(jq --sort-keys . package.json)
+   ```
+
+   Only the changes you intended may show.
 4. Regenerate the lockfile when dependency state changed, e.g.:
 
    ```bash
@@ -27,4 +34,5 @@ fragment, then regenerate.
      `SKILL.md`'s "Key order is not stable" note — but confirm no values
      actually changed);
    * unrelated lockfile changes.
-7. Return the commands and results to the main workflow.
+7. When the change is committed, commit `package.json`, the changed fragments, and the lockfile in the same commit.
+8. Return the commands and results to the main workflow.

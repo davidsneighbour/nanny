@@ -40,23 +40,15 @@ export async function runGeneratePackage(opts: {
     throw new NannyError(`package.json not found at ${parsed.pkgPath}`, 2);
   }
 
-  const pkg = readJsonc(parsed.pkgPath);
-  const filteredPkg = filterPackageJson(pkg, parsed.keysToPreserve);
-
-  for (const cfgPath of configPaths) {
-    if (parsed.verbose) console.error(`> Merging values from ${cfgPath}`);
-    const cfg = readJsonc(cfgPath);
-    mergeDeep(filteredPkg, cfg);
-  }
-
-  if ("notes" in filteredPkg) {
-    delete (filteredPkg as Record<string, unknown>)["notes"];
-    if (parsed.verbose)
-      console.error('> Removed "notes" from package.json structure.');
-  }
+  const merged = buildPackage({
+    pkgPath: parsed.pkgPath,
+    configPaths,
+    keysToPreserve: parsed.keysToPreserve,
+    verbose: parsed.verbose,
+  });
 
   const outputPath = path.resolve(cwd, "package.json");
-  const output = `${JSON.stringify(filteredPkg, null, 2)}\n`;
+  const output = `${JSON.stringify(merged, null, 2)}\n`;
 
   if (parsed.dryRun) {
     process.stdout.write(output);
@@ -65,6 +57,83 @@ export async function runGeneratePackage(opts: {
 
   fs.writeFileSync(outputPath, output, "utf8");
   console.log(`✔ Merged values written to ${outputPath}`);
+}
+
+/** The `package.json` keys that `generate-package` keeps when no `--keys` flag is given. */
+export const DEFAULT_KEYS_TO_PRESERVE: readonly string[] = [
+  "name",
+  "description",
+  "version",
+  "author",
+  "bugs",
+  "engines",
+  "homepage",
+  "license",
+  "private",
+  "repository",
+  "publishConfig",
+  "type",
+];
+
+/**
+ * Builds the `package.json` object that `generate-package` writes, without writing it.
+ *
+ * Keeps only `keysToPreserve` from the current `package.json`, deep-merges every
+ * fragment over it in the given order, and removes a top-level `notes` key.
+ *
+ * @param options - Path of the current `package.json`, fragment paths in merge order, keys to keep, and verbosity.
+ * @returns The merged package object.
+ * @throws NannyError when a file cannot be read or parsed.
+ */
+export function buildPackage(options: {
+  pkgPath: string;
+  configPaths: readonly string[];
+  keysToPreserve: readonly string[];
+  verbose?: boolean;
+}): JsonObject {
+  const pkg = readJsonc(options.pkgPath);
+  const merged = filterPackageJson(pkg, options.keysToPreserve);
+
+  for (const cfgPath of options.configPaths) {
+    if (options.verbose) console.error(`> Merging values from ${cfgPath}`);
+    mergeDeep(merged, readJsonc(cfgPath));
+  }
+
+  if ("notes" in merged) {
+    delete merged["notes"];
+    if (options.verbose)
+      console.error('> Removed "notes" from package.json structure.');
+  }
+
+  return merged;
+}
+
+/**
+ * Splits a comma-separated `--keys` or `--add-keys` value into key names.
+ *
+ * @param value - The raw flag value.
+ * @returns The trimmed, non-empty key names.
+ */
+export function parseKeyList(value: string): string[] {
+  return value
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Applies `--keys` and `--add-keys` to the default preserve list.
+ *
+ * @param keys - The `--keys` value, which replaces the default list, if given.
+ * @param addKeys - The `--add-keys` value, which extends the list, if given.
+ * @returns The keys to preserve, without duplicates.
+ */
+export function resolveKeysToPreserve(
+  keys: string[] | undefined,
+  addKeys: string[] | undefined,
+): string[] {
+  const base = keys ?? [...DEFAULT_KEYS_TO_PRESERVE];
+  return Array.from(new Set([...base, ...(addKeys ?? [])]));
 }
 
 function printHelp(): void {
@@ -98,29 +167,15 @@ async function parseArgs(
   cwd: string,
   globalVerbose: boolean,
 ): Promise<Options> {
-  const defaultKeysToPreserve: string[] = [
-    "name",
-    "description",
-    "version",
-    "author",
-    "bugs",
-    "engines",
-    "homepage",
-    "license",
-    "private",
-    "repository",
-    "publishConfig",
-    "type",
-  ];
-
   let packagesDirOverride: string | undefined;
-  let addKeys: string[] = [];
+  let keys: string[] | undefined;
+  let addKeys: string[] | undefined;
 
   const o: Options = {
     dryRun: false,
     pkgPath: path.resolve(cwd, "package.json"),
     verbose: globalVerbose,
-    keysToPreserve: defaultKeysToPreserve,
+    keysToPreserve: [],
     packagesDir: "",
   };
 
@@ -154,20 +209,14 @@ async function parseArgs(
       case "--keys": {
         const v = argv[i + 1];
         if (!v) throw new NannyError("Missing value for --keys", 1);
-        o.keysToPreserve = v
-          .split(",")
-          .map((k) => k.trim())
-          .filter(Boolean);
+        keys = parseKeyList(v);
         i++;
         break;
       }
       case "--add-keys": {
         const v = argv[i + 1];
         if (!v) throw new NannyError("Missing value for --add-keys", 1);
-        addKeys = v
-          .split(",")
-          .map((k) => k.trim())
-          .filter(Boolean);
+        addKeys = parseKeyList(v);
         i++;
         break;
       }
@@ -176,9 +225,7 @@ async function parseArgs(
     }
   }
 
-  if (addKeys.length > 0) {
-    o.keysToPreserve = Array.from(new Set([...o.keysToPreserve, ...addKeys]));
-  }
+  o.keysToPreserve = resolveKeysToPreserve(keys, addKeys);
 
   o.packagesDir = await resolvePackagesDir(cwd, packagesDirOverride);
   return o;
@@ -218,7 +265,10 @@ function mergeDeep(target: JsonObject, source: JsonObject): JsonObject {
   return target;
 }
 
-function filterPackageJson(pkg: JsonObject, keys: string[]): JsonObject {
+function filterPackageJson(
+  pkg: JsonObject,
+  keys: readonly string[],
+): JsonObject {
   const filtered: JsonObject = {};
   for (const key of keys) {
     if (key in pkg) filtered[key] = pkg[key];

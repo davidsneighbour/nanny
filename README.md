@@ -207,12 +207,13 @@ nanny merge-vscode-config [--base <path>] [--local <path>] [--out <path>] [--che
 Read-only report of repo maintenance tasks. Makes no changes; exits non-zero only if actionable issues are found.
 
 ```bash
-nanny check [--packages-dir <path>] [--verbose]
+nanny check [--packages-dir <path>] [--keys <list>] [--add-keys <list>] [--verbose]
 ```
 
 Checks:
 
 * Package fragment dependency versions, scripts, and wireit config are in sync with `package.json` (skipped if no fragments are found)
+* `package.json` has the same content as the output of `generate-package`, so a regenerate would change nothing. This finds drift in every key, also in `overrides` and other keys that the other checks do not compare. Key order is ignored. The check lists each key that `generate-package` would remove, add, or change. `--keys` and `--add-keys` work as in `generate-package`; give the same values that your project gives to `generate-package` (skipped if no fragments are found)
 * `.vscode/settings.json` is in sync with `.vscode/settings.base.jsonc` (skipped if no base file is found)
 * No uncommitted changes in generated files (`package.json`, `.vscode/settings.json`) — skipped outside a git repository
 
@@ -221,7 +222,10 @@ Examples:
 ```bash
 nanny check
 nanny check --packages-dir config/package-particles
+nanny check --add-keys workspaces
 ```
+
+Because `check` makes no changes and exits non-zero on drift, you can run it in CI as a drift gate.
 
 ### Editorconfig
 
