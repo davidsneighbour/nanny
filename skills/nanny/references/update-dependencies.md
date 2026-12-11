@@ -4,6 +4,10 @@ Use this procedure when the request is to bump dependency versions (a
 routine dependency update, a security fix, or picking up a new major/minor)
 rather than to add or remove a dependency.
 
+Also use it when versions already changed in `package.json` without this skill: after `npm audit fix`, after a merged Dependabot or Renovate pull request, or after a manual `npm install <pkg>@<version>`. Then skip step 2 and start at step 3.
+
+If the change also added or changed an `overrides` entry (a manual security fix often does this), `update-package` does not copy it. Edit the fragment that owns `overrides` by hand; `nanny check` lists the difference until it is fixed.
+
 `nanny` does not resolve or fetch versions itself — it only keeps fragments
 and `package.json` in sync once versions have changed in `package.json` (or
 the lockfile). The version-bump itself uses the repository's package

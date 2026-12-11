@@ -47,6 +47,13 @@ committed `nanny.config.jsonc`). Three commands drive the workflow:
   plus a `.vscode/settings.json` sync check and a check for uncommitted
   changes in generated files. Exits non-zero only when something actionable
   is found.
+  It also builds the `generate-package` output in memory and compares it with `package.json`, ignoring key order. It lists every key that a regenerate would remove, add, or change, also in `overrides` and other keys that the other checks do not compare. Pass the same `--keys`/`--add-keys` values that the project passes to `generate-package`. Because it is read-only, `nanny check` is also a good drift gate in CI.
+
+`update-package` never changes `overrides`, `allowScripts`, or other keys outside dependency versions, scripts, and `wireit`. Keep those in sync in their fragments by hand, and use `nanny check` to find drift in them.
+
+### When to sync
+
+`package.json` can change outside this skill: `npm install`, `npm audit fix`, a merged Dependabot (or Renovate) pull request, or a hand edit. Each of these changes `package.json` only. The change is not complete until the fragments agree, because the next `generate-package` run removes or reverts it. When you see such a change, run `nanny check` and follow `references/update-dependencies.md` (version changes only) or `references/reconcile-package-fragments.md` (anything else).
 
 Two conventional fragments anchor the layout:
 
@@ -152,7 +159,7 @@ Use the following routing table.
 | --- | --- |
 | Add or update a dependency | `references/add-dependency.md` |
 | Remove a dependency | `references/remove-dependency.md` |
-| Bump dependency version(s) without adding/removing | `references/update-dependencies.md` |
+| Bump dependency version(s) without adding/removing, also after `npm audit fix` or a Dependabot merge | `references/update-dependencies.md` |
 | Add or update a package script | `references/add-script.md` |
 | Change package metadata | `references/update-package-metadata.md` |
 | No fragments exist yet; bring an existing `package.json` under the fragment workflow | `references/onboard.md` |
@@ -182,6 +189,7 @@ If any `package.json` file changed:
 3. Run repository formatting, linting, type checking, and tests appropriate
    to the affected package.
 4. Inspect the resulting diff.
+5. When the change is committed, commit `package.json`, the fragments, and the lockfile in the same commit. They are one logical change; a commit with only some of them makes `nanny check` fail on that commit.
 
 ## Phase 5: report
 
