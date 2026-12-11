@@ -4,8 +4,9 @@ This file is the canonical, agent-independent source of instructions for AI codi
 
 ## Workflow
 
-All work must be connected to a GitHub issue. Before starting any non-trivial change, check for an existing issue or open one. Document progress and decisions as comments on the issue. Reference the issue in commit messages and PRs.
+All work must be connected to a GitHub issue. Before starting any non-trivial change, check for an existing issue or open one. Document progress and decisions as comments on the issue. Reference the issue in commit messages (for example `Closes #12`).
 
+* Commit changes directly to `main` and push them there. Do not create branches or pull requests.
 * Commit messages follow Conventional Commits. commitlint checks them in the `commit-msg` hook and in CI.
 * `PROJECT.md` and `TODO.md` are local, gitignored working files. Never stage or commit them.
 
