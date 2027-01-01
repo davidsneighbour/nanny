@@ -25,7 +25,7 @@
     "@types/node": "26.6.12",
     "cspell": "10.7.0",
     "lint-staged": "17.7.0",
-    "release-it": "21.2.0",
+    "release-it": "21.3.0",
     "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2"
   },
